@@ -1,9 +1,11 @@
+# syntax=docker/dockerfile:1
 # Server aplikasi: FrankenPHP (Caddy + PHP) menggantikan `php artisan serve`.
 # Versi dipin eksplisit (bukan latest) supaya build selalu sama.
-FROM dunglas/frankenphp:1.13.0-php8.4.26-alpine
+FROM dunglas/frankenphp:1.14.2-php8.4.29-alpine
 
-# Ekstensi PHP untuk PostgreSQL
-RUN install-php-extensions pdo_pgsql
+# Ekstensi PHP untuk PostgreSQL. Paket OS Alpine diperbarui karena image resmi
+# kadang tertinggal dari tambalan keamanan terbaru.
+RUN apk upgrade --no-cache && install-php-extensions pdo_pgsql
 
 COPY --from=composer:2.8.12 /usr/bin/composer /usr/bin/composer
 
@@ -19,16 +21,20 @@ COPY composer.json composer.lock ./
 RUN composer install --no-dev --no-interaction --prefer-dist \
     --no-scripts --no-autoloader
 
-# 2) Baru salin kode aplikasi.
-COPY . .
+# 2) Baru salin kode aplikasi. Kode tetap milik root (tidak bisa diubah oleh
+#    proses aplikasi); hanya folder yang memang ditulis Laravel yang diberikan
+#    ke www-data lewat COPY --chown.
+COPY --exclude=storage --exclude=bootstrap/cache . .
+COPY --chown=www-data:www-data storage ./storage
+COPY --chown=www-data:www-data bootstrap/cache ./bootstrap/cache
 
 COPY docker/Caddyfile /etc/caddy/Caddyfile
 
 RUN composer dump-autoload --optimize --no-dev --no-interaction \
-    && mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
-    && chown -R www-data:www-data storage bootstrap/cache /data/caddy /config/caddy \
+    && chown -R www-data:www-data /data/caddy /config/caddy \
     && chmod +x docker/entrypoint.sh
 
+# Proses berjalan tanpa hak root.
 USER www-data
 
 EXPOSE 8000

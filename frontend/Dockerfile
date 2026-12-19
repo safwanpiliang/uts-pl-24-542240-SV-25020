@@ -17,9 +17,18 @@ RUN npm run build
 
 # ---- Tahap 2: sajikan hasil build dengan Nginx ----
 # Hanya folder dist yang disalin, jadi node_modules tidak ada di image akhir.
-FROM nginx:1.27.5-alpine
+# Varian "unprivileged": Nginx berjalan sebagai user nginx (UID 101), bukan
+# root, sehingga hanya bisa mendengarkan port di atas 1024 (dipakai 8080).
+FROM nginxinc/nginx-unprivileged:1.31.7-alpine3.24
+
+# Image resmi kadang tertinggal dari tambalan Alpine; paket OS diperbarui saat
+# build (perlu root sebentar), lalu kembali ke user nginx.
+USER root
+RUN apk upgrade --no-cache
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 
-EXPOSE 80
+USER nginx
+
+EXPOSE 8080
