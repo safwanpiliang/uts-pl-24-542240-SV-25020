@@ -7,6 +7,7 @@ x-logging: &default-logging
 
 services:
   db:
+    # Tanpa ports: basis data hanya untuk backend di jaringan Compose.
     image: postgres:17.11-alpine3.24
     restart: unless-stopped
     environment:
@@ -46,8 +47,8 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       SEED_USER_EMAIL: ${SEED_USER_EMAIL:-admin@example.com}
       SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:?isi SEED_USER_PASSWORD di file .env}
-    ports:
-      - "${BACKEND_PORT:-8000}:8000"
+    # Tanpa ports: backend hanya bisa dicapai lewat jaringan Compose (dari Nginx
+    # frontend dan Prometheus), tidak dari luar.
     # /health memeriksa basis data dan cache; balasan 503 membuat container unhealthy.
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
@@ -66,8 +67,10 @@ services:
     restart: unless-stopped
     depends_on:
       - backend
+    # Satu-satunya pintu masuk untuk pengguna. Nginx di dalam container
+    # mendengarkan 8080 karena berjalan sebagai user non-root.
     ports:
-      - "${FRONTEND_PORT:-8081}:80"
+      - "${FRONTEND_PORT:-8081}:8080"
     logging: *default-logging
 
   # --- Pemantauan ---------------------------------------------------------
