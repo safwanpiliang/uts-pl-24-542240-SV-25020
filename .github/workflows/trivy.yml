@@ -1,0 +1,50 @@
+name: Trivy
+
+# Dipindai saat ada push dan tiap Senin 02.00 UTC, karena kerentanan baru
+# bisa muncul walau kode tidak berubah.
+on:
+  push:
+    branches: [main, dev, "feature/**"]
+  schedule:
+    - cron: "0 2 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan-repo:
+    name: scan-repo (rahasia, konfigurasi, dependensi)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+  scan-image:
+    name: scan-image (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t jadwalku-${{ matrix.service }}:${{ github.sha }} ${{ matrix.service }}
+
+      - uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: jadwalku-${{ matrix.service }}:${{ github.sha }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
