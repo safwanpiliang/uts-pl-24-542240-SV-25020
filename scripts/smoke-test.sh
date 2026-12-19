@@ -9,7 +9,6 @@ set -eu
 : "${SEED_USER_PASSWORD:?SEED_USER_PASSWORD belum diisi (GitHub Secret)}"
 
 FRONTEND_PORT="${FRONTEND_PORT:-8081}"
-BACKEND_PORT="${BACKEND_PORT:-8000}"
 PROJECT="${SMOKE_PROJECT:-smoke}"
 SEED_USER_EMAIL="${SEED_USER_EMAIL:-admin@example.com}"
 
@@ -31,17 +30,17 @@ DB_PASSWORD=$DB_PASSWORD
 SEED_USER_EMAIL=$SEED_USER_EMAIL
 SEED_USER_PASSWORD=$SEED_USER_PASSWORD
 FRONTEND_PORT=$FRONTEND_PORT
-BACKEND_PORT=$BACKEND_PORT
 GRAFANA_ADMIN_PASSWORD=$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')
 EOT
 
 # Hanya layanan aplikasi; layanan pemantau tidak diperlukan untuk smoke test.
 compose up -d --build db backend frontend
 
+# Port backend tidak dibuka ke host, jadi pengecekan dilakukan dari dalam container.
 echo "Menunggu backend siap..."
 ready=0
 for _ in $(seq 1 60); do
-  if curl -fsS "http://localhost:${BACKEND_PORT}/up" >/dev/null 2>&1; then
+  if compose exec -T backend curl -fsS http://localhost:8000/up >/dev/null 2>&1; then
     ready=1
     break
   fi
